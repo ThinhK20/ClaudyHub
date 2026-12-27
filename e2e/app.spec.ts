@@ -100,6 +100,8 @@ test('the right-click menu copies as Markdown in read mode and pastes plain text
   const editor = page.getByLabel('Document content')
   await editor.click()
   await page.keyboard.press('Control+A')
+  // The clipboard still holds the same text from read mode, so clear it to wait for this copy and not that one.
+  await app.evaluate(({ clipboard }) => clipboard.clear())
   await openMenu('.doc-editor')
   await menuItem(/Copy as Markdown/).click()
   await expect.poll(clipboardText).toContain('- [ ] Validation works')
