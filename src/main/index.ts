@@ -95,6 +95,20 @@ function createWindow(docPath?: string): BrowserWindow {
   window.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(process.env.ELECTRON_RENDERER_URL ?? 'file://')) event.preventDefault()
   })
+  // The page holds back closing, quitting and reloading while a document has unsaved edits; Electron shows no prompt itself.
+  window.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(window, {
+      type: 'warning',
+      title: 'QA Hub',
+      message: 'Discard unsaved changes?',
+      detail: 'Your edits to this document have not been saved. If you continue, the changes are lost.',
+      buttons: ['Keep editing', 'Discard changes'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    })
+    if (choice === 1) event.preventDefault()
+  })
   const search = docPath === undefined ? undefined : 'window=doc'
   const hash = docPath === undefined ? undefined : docRoute(docPath)
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
@@ -147,6 +161,7 @@ async function bootstrap(): Promise<void> {
       return result.canceled ? null : (result.filePaths[0] ?? null)
     },
     openExternal: (url) => shell.openExternal(url),
+    httpGet: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }),
     pickSaveFile: async (title, defaultName) => {
       const options = { title, defaultPath: defaultName, filters: [{ name: 'Markdown', extensions: ['md'] }] }
       const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options)

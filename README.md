@@ -29,6 +29,12 @@ AI access is always read-only:
 | GitHub Copilot CLI | `--add-dir <codebase>`, `--deny-tool=write`, `--disable-builtin-mcps`, and only read-only shell tools allowed (`rg`, `grep`, `cat`, `ls`, `git log/show/diff/grep/blame`). |
 | Claude Agent SDK | Only the `Read`, `Glob` and `Grep` tools exist (`tools` option), `permissionMode: 'dontAsk'`, no settings loaded from disk, and a `PreToolUse` hook that denies any path outside the codebase. |
 
+## Loading GitHub tickets
+
+Fill in **Settings → GitHub**. A bare number such as `123` is looked up in the product repository of the saved organization; `repo#123`, `owner/repo#123` and full github.com issue or pull request links also work.
+
+Private repositories need an access token. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for the repository with read-only **Issues** access (and **Pull requests**, to load those). It is encrypted with the OS secure storage and only sent to `api.github.com`. Loading only reads from GitHub.
+
 ## Features (v1)
 
 - **Library**: test cases, regression checklists, releases, run reports and guides from the workspace, with full-text search (SQLite FTS5), live re-indexing when files change, Mermaid diagrams, and workspace images.
@@ -37,13 +43,14 @@ AI access is always read-only:
   - Approve, which assigns six-digit case numbers above every number already used.
   - Record passed/failed/blocked with notes, evidence links and screenshots or recordings.
   - Finish with a computed outcome.
+- **GitHub tickets**: in New run, enter an issue link or number and choose **Load ticket** to fill in the title, link and description. See [Loading GitHub tickets](#loading-github-tickets).
 - **Ask AI** and **Test Assistant**:
   - Streaming answers, cancellation and saved history.
   - Usage shown per answer.
   - A codebase and engine picker on every question.
 - **Import from qa-portal**: Settings → Import copies runs, results, evidence and chats from `qa-portal/.data`.
 
-Planned next: GitHub ticket sync and assignment polling, report-PR publishing, issue comments and project-board updates, the bug-report dialog, related cards, the repository file editor, and an MCP bridge for `create_qa_run_draft`.
+Planned next: GitHub assignment polling, report-PR publishing, issue comments and project-board updates, the bug-report dialog, related cards, the repository file editor, and an MCP bridge for `create_qa_run_draft`.
 
 ## Project layout
 
@@ -53,7 +60,7 @@ src/preload/    contextBridge: invoke(channel, input) and on(event) only
 src/main/       Electron main process
   app-context.ts    composition root: services + one handler per IPC channel
   db/               node:sqlite connection and append-only migrations
-  modules/          workspaces, codebases, docs, runs, evidence, ai, settings, import
+  modules/          workspaces, codebases, docs, runs, evidence, ai, github, settings, import
 src/renderer/   React UI (TanStack Router + Query, Tailwind, Radix)
 tests/          Vitest unit and integration tests
 e2e/            Playwright tests that drive the built Electron app

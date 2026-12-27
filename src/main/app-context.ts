@@ -15,6 +15,7 @@ import { createCodebaseService } from './modules/codebases/codebase-service'
 import { createDocService } from './modules/docs/doc-service'
 import { watchWorkspace } from './modules/docs/watcher'
 import { createEvidenceService, type EvidenceService } from './modules/evidence/evidence-service'
+import { createTicketService, type HttpGet } from './modules/github/ticket-service'
 import { importQaPortalData } from './modules/import/qa-portal-import'
 import { createRunService } from './modules/runs/run-service'
 import { createSettingsService, type SecretCipher } from './modules/settings/settings-service'
@@ -29,6 +30,8 @@ export interface AppContextOptions {
   emit: <E extends keyof AppEvents>(event: E, payload: AppEvents[E]) => void
   pickFolder: (title: string) => Promise<string | null>
   openExternal: (url: string) => Promise<void>
+  /** Network access for GitHub; the app passes Electron's, which follows the system proxy. */
+  httpGet: HttpGet
   /** Asks where to save a file; resolves null when cancelled. */
   pickSaveFile: (title: string, defaultName: string) => Promise<string | null>
   /** Moves a file to the system trash (recycle bin). */
@@ -60,6 +63,11 @@ export function createAppContext(options: AppContextOptions): AppContext {
 
   const updates = createUpdateService(options.updateEngine, (state) => emit('updates:changed', state))
   const settings = createSettingsService(db, options.cipher)
+  const tickets = createTicketService({
+    httpGet: options.httpGet,
+    getSettings: () => settings.get().github,
+    getToken: () => settings.getGithubToken()
+  })
   const codebases = createCodebaseService(db)
   const workspaces = createWorkspaceService(db, (workspace) => {
     void switchWorkspace(workspace)
@@ -189,6 +197,9 @@ export function createAppContext(options: AppContextOptions): AppContext {
     'settings:get': () => settings.get(),
     'settings:update': (patch) => settings.update(patch),
     'settings:setClaudeApiKey': ({ key }) => settings.setClaudeApiKey(key),
+    'settings:setGithubToken': ({ token }) => settings.setGithubToken(token),
+
+    'github:loadTicket': ({ reference }) => tickets.load(reference),
 
     'import:qaPortal': ({ dataDir }) =>
       importQaPortalData({

@@ -38,22 +38,58 @@ function useSaveSettings(): (patch: IpcInput<'settings:update'>) => Promise<void
   }
 }
 
+interface SecretFieldProps {
+  label: string
+  /** Short name for buttons and messages: "key" gives "Save key". */
+  noun: string
+  placeholder: string
+  hint?: string
+  saved: boolean
+  onSave: (value: string | null) => Promise<void>
+}
+
+/** A write-only secret: it can be saved or removed, but is never shown again. */
+function SecretField({ label, noun, placeholder, hint, saved, onSave }: SecretFieldProps): React.JSX.Element {
+  const [value, setValue] = useState('')
+
+  const store = async (next: string | null): Promise<void> => {
+    try {
+      await onSave(next)
+      setValue('')
+      toast.success(`${label} ${next ? 'saved' : 'removed'}`)
+    } catch (error) {
+      toast.error(errorText(error))
+    }
+  }
+
+  return (
+    <Field label={label} hint={`${hint ? `${hint} ` : ''}Encrypted with your operating system's secure storage. Never shown again after saving.`}>
+      {(id) => (
+        <div className="flex gap-2">
+          <Input id={id} type="password" autoComplete="off" value={value} placeholder={saved ? `A ${noun} is saved` : placeholder} onChange={(event) => setValue(event.target.value)} />
+          <Button disabled={!value.trim()} onClick={() => void store(value.trim())}>
+            Save {noun}
+          </Button>
+          {saved ? (
+            <Button variant="danger" onClick={() => void store(null)}>
+              Remove
+            </Button>
+          ) : null}
+        </div>
+      )}
+    </Field>
+  )
+}
+
 function AiSection({ settings }: { settings: Settings }): React.JSX.Element {
   const client = useQueryClient()
   const save = useSaveSettings()
   const providers = useProviders()
   const [model, setModel] = useState(settings.claudeModel)
-  const [apiKey, setApiKey] = useState('')
 
   const setKey = async (key: string | null): Promise<void> => {
-    try {
-      client.setQueryData(keys.settings, await call('settings:setClaudeApiKey', { key }))
-      setApiKey('')
-      void client.invalidateQueries({ queryKey: keys.providers })
-      toast.success(key ? 'API key saved' : 'API key removed')
-    } catch (error) {
-      toast.error(errorText(error))
-    }
+    client.setQueryData(keys.settings, await call('settings:setClaudeApiKey', { key }))
+    void client.invalidateQueries({ queryKey: keys.providers })
   }
 
   return (
@@ -88,28 +124,7 @@ function AiSection({ settings }: { settings: Settings }): React.JSX.Element {
           </div>
         )}
       </Field>
-      <Field label="Anthropic API key" hint="Encrypted with your operating system's secure storage. Never shown again after saving.">
-        {(id) => (
-          <div className="flex gap-2">
-            <Input
-              id={id}
-              type="password"
-              autoComplete="off"
-              value={apiKey}
-              placeholder={settings.hasClaudeApiKey ? 'A key is saved' : 'sk-ant-…'}
-              onChange={(event) => setApiKey(event.target.value)}
-            />
-            <Button disabled={!apiKey.trim()} onClick={() => void setKey(apiKey.trim())}>
-              Save key
-            </Button>
-            {settings.hasClaudeApiKey ? (
-              <Button variant="danger" onClick={() => void setKey(null)}>
-                Remove
-              </Button>
-            ) : null}
-          </div>
-        )}
-      </Field>
+      <SecretField label="Anthropic API key" noun="key" placeholder="sk-ant-…" saved={settings.hasClaudeApiKey} onSave={setKey} />
     </Section>
   )
 }
@@ -203,6 +218,7 @@ function ImportSection(): React.JSX.Element {
 }
 
 function GeneralSection({ settings }: { settings: Settings }): React.JSX.Element {
+  const client = useQueryClient()
   const save = useSaveSettings()
   const [displayName, setDisplayName] = useState(settings.displayName)
   const [github, setGithub] = useState(settings.github)
@@ -245,7 +261,7 @@ function GeneralSection({ settings }: { settings: Settings }): React.JSX.Element
           )}
         </Field>
       </Section>
-      <Section title="GitHub" description="Used by upcoming GitHub sync and publishing. Nothing is sent to GitHub yet.">
+      <Section title="GitHub" description="Used to load tickets into new test runs. A ticket number on its own is looked up in the product repository. Nothing is published to GitHub.">
         <div className="grid grid-cols-3 gap-2">
           {(['org', 'sourceRepo', 'qaRepo'] as const).map((key) => (
             <Field key={key} label={{ org: 'Organization', sourceRepo: 'Product repository', qaRepo: 'QA repository' }[key]}>
@@ -258,6 +274,16 @@ function GeneralSection({ settings }: { settings: Settings }): React.JSX.Element
             Save GitHub settings
           </Button>
         </div>
+        <SecretField
+          label="GitHub access token"
+          noun="token"
+          placeholder="github_pat_…"
+          hint="Needed for private repositories. A fine-grained token with read-only access to Issues is enough; add Pull requests to load those too."
+          saved={settings.hasGithubToken}
+          onSave={async (token) => {
+            client.setQueryData(keys.settings, await call('settings:setGithubToken', { token }))
+          }}
+        />
       </Section>
     </>
   )

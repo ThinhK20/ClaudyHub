@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Flag, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ProviderId, Run } from '@shared/domain'
+import { nextOpenCase } from '@shared/run-progress'
 import { EXECUTION_LABELS, VerdictBadge, VerdictTape } from '@/components/verdict'
 import { Button } from '@/components/ui/button'
 import { ChatPanel } from '@/features/chat/chat-panel'
@@ -97,9 +98,9 @@ export function RunningView({ run, defaultProvider }: { run: Run; defaultProvide
 
   const index = run.cases.findIndex((item) => item.id === selected)
   const current = index >= 0 ? run.cases[index] : undefined
-  const goNext = (): void => {
-    const next = run.cases.slice(index + 1).find((item) => item.execution === 'not-run') ?? run.cases.find((item) => item.execution === 'not-run')
-    setSelected(next?.id ?? FINAL)
+  // Takes the run returned by the save: `run` here still shows the saved case as not run.
+  const goNext = (updated: Run): void => {
+    setSelected(nextOpenCase(updated.cases, selected)?.id ?? FINAL)
   }
   const label = (caseId: string): string => {
     const item = run.cases.find((entry) => entry.id === caseId)
