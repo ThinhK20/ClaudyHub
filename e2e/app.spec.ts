@@ -47,6 +47,10 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
+  // A test that failed mid-edit leaves unsaved changes; answer the close prompt so that it cannot hang the run.
+  await app?.evaluate(({ dialog }) => {
+    dialog.showMessageBoxSync = () => 1
+  })
   await app?.close()
   await rm(root, { recursive: true, force: true })
 })

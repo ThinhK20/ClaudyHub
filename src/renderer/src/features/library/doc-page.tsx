@@ -172,8 +172,9 @@ export function DocPage(): React.JSX.Element {
   const [split, setSplit] = useState<{ path: string | null } | null>(null)
   const [fullWidth, setFullWidth] = useFullWidth()
   const contentRef = useRef<HTMLElement>(null)
-  // Leaving the page (back button, links, sidebar) with unsaved edits asks first.
-  const blocker = useBlocker({ shouldBlockFn: () => edit.dirty, withResolver: true, enableBeforeUnload: false })
+  // Leaving the page (back button, links, sidebar) with unsaved edits asks first. Closing the window is held back too,
+  // and the main process asks (see 'will-prevent-unload' there).
+  const blocker = useBlocker({ shouldBlockFn: () => edit.dirty, withResolver: true, enableBeforeUnload: () => edit.dirty })
 
   const saveRef = useRef(edit.save)
   useLayoutEffect(() => {
