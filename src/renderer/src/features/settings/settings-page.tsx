@@ -8,6 +8,7 @@ import { PROVIDER_LABELS, ProviderSelect } from '@/components/pickers'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/fields'
 import { Badge, PageHeader, Spinner } from '@/components/ui/misc'
+import { UpdateControls } from '@/features/updates/update-section'
 import { call } from '@/lib/ipc'
 import { keys, useBootstrap, useProviders, useSettings, useWorkspaces } from '@/lib/queries'
 import { cn, errorText } from '@/lib/utils'
@@ -301,6 +302,9 @@ export function SettingsPage(): React.JSX.Element {
             <WorkspaceSection />
             <GeneralSection settings={settings.data} />
             <ImportSection />
+            <Section title="Updates" description="New versions come from this app's GitHub releases.">
+              <UpdateControls />
+            </Section>
           </>
         ) : (
           <div className="py-6">

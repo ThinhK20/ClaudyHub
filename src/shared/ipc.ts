@@ -14,6 +14,7 @@ import type {
   SearchHit,
   Settings,
   TestCase,
+  UpdateState,
   Ticket,
   Workspace
 } from './domain'
@@ -148,7 +149,12 @@ export const ipcInputs = {
 
   'github:loadTicket': z.object({ reference: z.string().trim().min(1).max(2000) }),
 
-  'import:qaPortal': z.object({ dataDir: pathSchema })
+  'import:qaPortal': z.object({ dataDir: pathSchema }),
+
+  'updates:get': z.void(),
+  'updates:check': z.void(),
+  'updates:download': z.void(),
+  'updates:install': z.void()
 } as const
 
 export interface IpcOutputs {
@@ -208,6 +214,11 @@ export interface IpcOutputs {
   'github:loadTicket': Ticket
 
   'import:qaPortal': ImportSummary
+
+  'updates:get': UpdateState
+  'updates:check': UpdateState
+  'updates:download': UpdateState
+  'updates:install': void
 }
 
 export type IpcChannel = keyof typeof ipcInputs
@@ -225,7 +236,8 @@ export type AiEvent =
 export interface AppEvents {
   'ai:event': AiEvent
   'docs:changed': { count: number }
+  'updates:changed': UpdateState
 }
 export type AppEventName = keyof AppEvents
 
-export const APP_EVENTS: readonly AppEventName[] = ['ai:event', 'docs:changed']
+export const APP_EVENTS: readonly AppEventName[] = ['ai:event', 'docs:changed', 'updates:changed']

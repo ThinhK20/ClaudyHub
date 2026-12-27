@@ -5,7 +5,10 @@ import { BrowserWindow, app, dialog, net, protocol, safeStorage, shell, type Ipc
 import type { AppEvents } from '@shared/ipc'
 import { createAppContext, type AppContext } from './app-context'
 import { openDatabase, type Db } from './db/connection'
+import { createElectronUpdateEngine } from './electron-update-engine'
 import { registerIpc } from './ipc/register'
+import { createStubUpdateEngine } from './modules/updates/stub-engine'
+import type { UpdateEngine } from './modules/updates/update-service'
 
 const EVIDENCE_SCHEME = 'qa-evidence'
 const WORKSPACE_SCHEME = 'qa-workspace'
@@ -50,6 +53,12 @@ function claudeExecutablePath(): string | undefined {
     binary
   )
   return existsSync(candidate) ? candidate : undefined
+}
+
+/** Releases only carry a Windows installer, so other platforms and development runs cannot update in place. */
+function updateEngine(): UpdateEngine | null {
+  if (process.env.QA_HUB_UPDATE_STUB === '1') return createStubUpdateEngine(() => app.quit())
+  return app.isPackaged && process.platform === 'win32' ? createElectronUpdateEngine() : null
 }
 
 /** Hash route of a workspace document, as the renderer's router reads it. */
@@ -163,6 +172,7 @@ async function bootstrap(): Promise<void> {
       createWindow(relativePath)
     },
     claudeExecutablePath: claudeExecutablePath(),
+    updateEngine: updateEngine(),
     stubAi: process.env.QA_HUB_AI_STUB === '1'
   })
   registerIpc(context.handlers, isTrustedSender)

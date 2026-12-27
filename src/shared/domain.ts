@@ -184,6 +184,18 @@ export interface ProviderStatus {
   detail: string
 }
 
+export type UpdateState =
+  /** Not the installed Windows app, so there is nothing to update in place. */
+  | { status: 'unsupported' }
+  | { status: 'idle' }
+  | { status: 'checking' }
+  | { status: 'current' }
+  | { status: 'check-failed'; message: string }
+  | { status: 'available'; version: string }
+  | { status: 'downloading'; version: string; percent: number }
+  | { status: 'download-failed'; version: string; message: string }
+  | { status: 'ready'; version: string }
+
 export interface BootstrapInfo {
   version: string
   workspace: Workspace | null

@@ -3,8 +3,10 @@ import { Link, Outlet } from '@tanstack/react-router'
 import { Bot, FlaskConical, FolderGit2, LayoutGrid, Library, PanelLeftClose, PanelLeftOpen, Search, Settings } from 'lucide-react'
 import type { Workspace } from '@shared/domain'
 import { OnboardingPage } from '@/features/onboarding/onboarding'
+import { UpdateBanner } from '@/features/updates/update-banner'
 import { useBootstrap, useCodebases, useRuns, useSettings } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import { isDocWindow } from './doc-tabs'
 import { CommandPalette } from './command-palette'
 import { ExplorerShell } from './explorer-shell'
 import { NavItem, useSidebarCollapsed } from './shell-parts'
@@ -157,6 +159,17 @@ function ClassicShell({ workspace }: { workspace: Workspace }): React.JSX.Elemen
 
 /** Window chrome around the routed page, in the layout chosen in Settings. Shows onboarding until a workspace is chosen. */
 export function AppShell(): React.JSX.Element {
+  return (
+    <div className="flex h-full flex-col">
+      {isDocWindow ? null : <UpdateBanner />}
+      <div className="min-h-0 flex-1">
+        <ShellContent />
+      </div>
+    </div>
+  )
+}
+
+function ShellContent(): React.JSX.Element {
   const bootstrap = useBootstrap()
   const settings = useSettings()
 

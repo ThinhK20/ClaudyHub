@@ -79,6 +79,21 @@ Data lives in the Electron `userData` folder: `qa-hub.db` (SQLite) and `evidence
 | `npm run test:e2e` | Build, then drive the app with Playwright (stub AI engines) |
 | `npm run build:win` | Build a Windows installer into `dist/` |
 
+## Releasing
+
+The installed Windows app checks this repository's GitHub releases when it starts, and from **Settings → Updates**. It downloads a new version when you ask it to, then installs it when you restart or close the app.
+
+To publish a version, on an up-to-date `main` with no uncommitted changes:
+
+```powershell
+npm version minor          # or patch / major: updates package.json, commits and tags
+git push --follow-tags
+```
+
+The tag starts `.github/workflows/release.yml`, which tests the code, builds the installer and publishes the release. Copies older than the first version with the updater need one manual install.
+
+The installer is not code-signed. Windows may warn when you run a downloaded installer, and the updater checks that a download matches the release's checksum but not who published it.
+
 ## Security model
 
 - `contextIsolation`, `sandbox` and no `nodeIntegration`.

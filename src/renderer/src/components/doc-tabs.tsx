@@ -13,7 +13,7 @@ import { menuContent, menuItem, menuSeparator } from './text-context-menu'
 const CLOSED_HISTORY_LIMIT = 20
 
 /** Windows opened with "Move/Copy this tab to a new window" keep their tabs to themselves (per-window session storage). */
-const isDocWindow = new URLSearchParams(window.location.search).get('window') === 'doc'
+export const isDocWindow = new URLSearchParams(window.location.search).get('window') === 'doc'
 
 export interface DocTabs {
   tabs: string[]
