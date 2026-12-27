@@ -421,8 +421,10 @@ test('a run goes from AI-drafted cases to a completed verdict with evidence', as
   await page.getByLabel('Notes').fill('Saved and reloaded fine.')
   await page.getByRole('button', { name: 'Save result' }).click()
 
+  // Saving the last result moves on to the Finish step by itself.
+  await expect(page.getByRole('heading', { name: 'Finish the test window' })).toBeVisible()
   await page.getByRole('button', { name: 'Finish test window' }).click()
-  await expect(page.getByText('Finished', { exact: false })).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^Finished /)).toBeVisible()
   await expect(page.getByRole('img', { name: '1 passed' }).first()).toBeVisible()
 })
 

@@ -23,7 +23,8 @@ const ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,v
 interface ResultPanelProps {
   run: Run
   testCase: TestCase
-  onSaved: () => void
+  /** Called with the updated run after a result is saved. */
+  onSaved: (run: Run) => void
 }
 
 /** Records one case's result: verdict, notes, evidence links and evidence files. */
@@ -45,8 +46,9 @@ export function ResultPanel({ run, testCase, onSaved }: ResultPanelProps): React
     setSaving(true)
     try {
       const evidence = links.filter((link) => link.url.trim())
-      cacheRun(await call('runs:recordResult', { runId: run.id, caseId: testCase.id, execution, resultNote: note, evidence }))
-      onSaved()
+      const updated = await call('runs:recordResult', { runId: run.id, caseId: testCase.id, execution, resultNote: note, evidence })
+      cacheRun(updated)
+      onSaved(updated)
     } catch (error) {
       toast.error(errorText(error))
     } finally {
