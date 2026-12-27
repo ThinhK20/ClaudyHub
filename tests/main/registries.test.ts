@@ -127,6 +127,19 @@ describe('settings service', () => {
     expect(service.getClaudeApiKey()).toBeNull()
   })
 
+  it('stores the GitHub token encrypted and apart from the API key', () => {
+    const db = memoryDb()
+    const service = createSettingsService(db, fakeCipher)
+    const settings = service.setGithubToken(' github_pat_1 ')
+    expect(settings).toMatchObject({ hasGithubToken: true, hasClaudeApiKey: false })
+    expect(JSON.stringify(settings)).not.toContain('github_pat_1')
+    const stored = db.prepare("SELECT value FROM settings WHERE key = 'secret.githubToken'").get()
+    expect(String(stored?.value)).not.toContain('github_pat_1')
+    expect(service.getGithubToken()).toBe('github_pat_1')
+    expect(service.setGithubToken(null).hasGithubToken).toBe(false)
+    expect(service.getGithubToken()).toBeNull()
+  })
+
   it('refuses to store secrets without secure storage', () => {
     const service = createSettingsService(memoryDb(), { ...fakeCipher, isAvailable: () => false })
     expect(() => service.setClaudeApiKey('k')).toThrow('Secure storage is not available')

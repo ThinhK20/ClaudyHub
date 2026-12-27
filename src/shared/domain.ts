@@ -158,6 +158,15 @@ export interface GithubSettings {
   qaRepo: string
 }
 
+/** A GitHub issue or pull request, as used to start a test run. */
+export interface Ticket {
+  number: number
+  url: string
+  title: string
+  /** Markdown body, shortened to fit a run's analysis. */
+  description: string
+}
+
 export interface Settings {
   defaultProvider: ProviderId
   claudeModel: string
@@ -166,6 +175,7 @@ export interface Settings {
   displayName: string
   github: GithubSettings
   hasClaudeApiKey: boolean
+  hasGithubToken: boolean
 }
 
 export interface ProviderStatus {

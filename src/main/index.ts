@@ -152,6 +152,7 @@ async function bootstrap(): Promise<void> {
       return result.canceled ? null : (result.filePaths[0] ?? null)
     },
     openExternal: (url) => shell.openExternal(url),
+    httpGet: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }),
     pickSaveFile: async (title, defaultName) => {
       const options = { title, defaultPath: defaultName, filters: [{ name: 'Markdown', extensions: ['md'] }] }
       const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options)

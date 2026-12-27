@@ -14,6 +14,7 @@ import type {
   SearchHit,
   Settings,
   TestCase,
+  Ticket,
   Workspace
 } from './domain'
 import {
@@ -143,6 +144,9 @@ export const ipcInputs = {
       .optional()
   }),
   'settings:setClaudeApiKey': z.object({ key: z.string().min(1).max(500).nullable() }),
+  'settings:setGithubToken': z.object({ token: z.string().trim().regex(/^[\x21-\x7e]+$/, 'The token contains invalid characters').max(500).nullable() }),
+
+  'github:loadTicket': z.object({ reference: z.string().trim().min(1).max(2000) }),
 
   'import:qaPortal': z.object({ dataDir: pathSchema })
 } as const
@@ -199,6 +203,9 @@ export interface IpcOutputs {
   'settings:get': Settings
   'settings:update': Settings
   'settings:setClaudeApiKey': Settings
+  'settings:setGithubToken': Settings
+
+  'github:loadTicket': Ticket
 
   'import:qaPortal': ImportSummary
 }
