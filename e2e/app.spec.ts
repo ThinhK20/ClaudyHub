@@ -398,6 +398,40 @@ test('the explorer layout opens documents from the folder tree as tabs', async (
   await expect(page.getByRole('tree', { name: 'Workspace documents' })).toBeHidden()
 })
 
+test('a new run is filled in from a GitHub ticket', async () => {
+  await app.evaluate(({ net }) => {
+    net.fetch = (async (url: string, init: { headers: Record<string, string> }) =>
+      Response.json({
+        number: 42,
+        title: 'Event sign-up ignores the standby list',
+        html_url: 'https://github.com/acme/app/issues/42',
+        body: `Requested ${url} with ${init.headers.Authorization ?? 'no token'}`
+      })) as unknown as typeof net.fetch
+  })
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByLabel('Organization').fill('acme')
+  await page.getByLabel('Product repository').fill('app')
+  await page.getByRole('button', { name: 'Save GitHub settings' }).click()
+  await expect(page.getByRole('button', { name: 'Save GitHub settings' })).toBeDisabled()
+
+  await nav.getByRole('link', { name: 'Test runs' }).click()
+  await page.getByRole('button', { name: 'New run' }).first().click()
+  await page.getByLabel('Issue link').fill('42')
+  await page.getByRole('button', { name: 'Load ticket' }).click()
+  await expect(page.getByLabel('Title')).toHaveValue('Event sign-up ignores the standby list')
+  await expect(page.getByLabel('Issue link')).toHaveValue('https://github.com/acme/app/issues/42')
+  await expect(page.getByLabel('What changed')).toHaveValue('Requested https://api.github.com/repos/acme/app/issues/42 with no token')
+
+  // Text the tester wrote survives loading again.
+  await page.getByLabel('Title').fill('My own title')
+  await page.getByRole('button', { name: 'Load ticket' }).click()
+  await expect(page.getByText('Your own title was kept', { exact: false })).toBeVisible()
+  await expect(page.getByLabel('Title')).toHaveValue('My own title')
+  await page.getByRole('button', { name: 'Create draft' }).click()
+  await expect(page.getByLabel('What changed / analysis')).toHaveValue(/issues\/42/)
+})
+
 test('a run goes from AI-drafted cases to a completed verdict with evidence', async () => {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Test runs' }).click()
   await page.getByRole('button', { name: 'New run' }).first().click()

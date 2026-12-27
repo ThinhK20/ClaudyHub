@@ -23,6 +23,7 @@ interface StoredSettings {
 export type SettingsPatch = Partial<StoredSettings>
 
 const CLAUDE_KEY = 'secret.claudeApiKey'
+const GITHUB_TOKEN = 'secret.githubToken'
 
 function defaults(): StoredSettings {
   return {
@@ -49,6 +50,8 @@ export interface SettingsService {
   update(patch: SettingsPatch): Settings
   setClaudeApiKey(key: string | null): Settings
   getClaudeApiKey(): string | null
+  setGithubToken(token: string | null): Settings
+  getGithubToken(): string | null
 }
 
 export function createSettingsService(db: Db, cipher: SecretCipher): SettingsService {
@@ -75,7 +78,29 @@ export function createSettingsService(db: Db, cipher: SecretCipher): SettingsSer
     }
   }
 
-  const get = (): Settings => ({ ...stored(), hasClaudeApiKey: read(CLAUDE_KEY) !== null })
+  const get = (): Settings => ({ ...stored(), hasClaudeApiKey: read(CLAUDE_KEY) !== null, hasGithubToken: read(GITHUB_TOKEN) !== null })
+
+  const setSecret = (key: string, value: string | null, label: string): Settings => {
+    if (value === null) {
+      db.prepare('DELETE FROM settings WHERE key = ?').run(key)
+      return get()
+    }
+    if (!cipher.isAvailable()) {
+      throw new UserError(`Secure storage is not available on this system, so the ${label} cannot be saved.`)
+    }
+    write(key, cipher.encrypt(value.trim()))
+    return get()
+  }
+
+  const getSecret = (key: string): string | null => {
+    const encoded = read(key)
+    if (!encoded) return null
+    try {
+      return cipher.decrypt(encoded)
+    } catch {
+      return null
+    }
+  }
 
   return {
     get,
@@ -85,25 +110,9 @@ export function createSettingsService(db: Db, cipher: SecretCipher): SettingsSer
       }
       return get()
     },
-    setClaudeApiKey(key) {
-      if (key === null) {
-        db.prepare('DELETE FROM settings WHERE key = ?').run(CLAUDE_KEY)
-        return get()
-      }
-      if (!cipher.isAvailable()) {
-        throw new UserError('Secure storage is not available on this system, so the API key cannot be saved.')
-      }
-      write(CLAUDE_KEY, cipher.encrypt(key.trim()))
-      return get()
-    },
-    getClaudeApiKey() {
-      const encoded = read(CLAUDE_KEY)
-      if (!encoded) return null
-      try {
-        return cipher.decrypt(encoded)
-      } catch {
-        return null
-      }
-    }
+    setClaudeApiKey: (key) => setSecret(CLAUDE_KEY, key, 'API key'),
+    getClaudeApiKey: () => getSecret(CLAUDE_KEY),
+    setGithubToken: (token) => setSecret(GITHUB_TOKEN, token, 'access token'),
+    getGithubToken: () => getSecret(GITHUB_TOKEN)
   }
 }
