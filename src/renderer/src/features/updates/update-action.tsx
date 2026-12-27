@@ -35,7 +35,7 @@ function RestartButton({ version }: { version: string }): React.JSX.Element {
           </>
         }
       >
-        <p className="text-[13px] text-muted">Save any document you are editing first. Unsaved changes are lost, and AI answers in progress stop.</p>
+        <p className="text-[13px] text-muted">Save any document you are editing first. AI answers in progress stop.</p>
       </Dialog>
     </>
   )

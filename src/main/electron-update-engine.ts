@@ -1,3 +1,4 @@
+import { BrowserWindow, app } from 'electron'
 import electronUpdater from 'electron-updater'
 import type { UpdateEngine } from './modules/updates/update-service'
 
@@ -25,6 +26,31 @@ export function createElectronUpdateEngine(): UpdateEngine {
       }
     },
     // Silent, into the folder chosen at first install, then start the app again.
-    install: () => autoUpdater.quitAndInstall(true, true)
+    install: () => quitThen(() => autoUpdater.quitAndInstall(true, true))
   }
+}
+
+/**
+ * Runs `action` once every window has agreed to close. quitAndInstall alone starts the installer before it asks the
+ * windows, too late for one that wants to stay open.
+ */
+function quitThen(action: () => void): void {
+  const windows = BrowserWindow.getAllWindows()
+  const stop = (): void => {
+    app.off('will-quit', run)
+    for (const window of windows) {
+      if (!window.isDestroyed()) window.webContents.off('will-prevent-unload', onPreventUnload)
+    }
+  }
+  const run = (): void => {
+    stop()
+    action()
+  }
+  // Another listener may let the window close anyway by preventing this event; otherwise the quit is off.
+  const onPreventUnload = (event: Electron.Event): void => {
+    if (!event.defaultPrevented) stop()
+  }
+  app.on('will-quit', run)
+  for (const window of windows) window.webContents.on('will-prevent-unload', onPreventUnload)
+  app.quit()
 }
