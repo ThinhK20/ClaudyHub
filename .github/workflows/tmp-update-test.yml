@@ -1,0 +1,32 @@
+name: Temporary update test
+on:
+  push:
+    branches: [claude/project-thread-9ae1ht]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Build two versions
+        run: |
+          for v in 0.1.0 0.2.0; do
+            npx electron-builder --win --publish never -c.extraMetadata.version=$v -c.directories.output=dist-$v \
+              -c.publish.provider=generic -c.publish.url=http://127.0.0.1:8123
+            ls -la dist-$v
+          done
+          cat dist-0.2.0/latest.yml
+      - name: Install 0.1.0, update from inside the app
+        run: node tmp-update-test.mjs
