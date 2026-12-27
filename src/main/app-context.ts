@@ -18,6 +18,7 @@ import { createEvidenceService, type EvidenceService } from './modules/evidence/
 import { importQaPortalData } from './modules/import/qa-portal-import'
 import { createRunService } from './modules/runs/run-service'
 import { createSettingsService, type SecretCipher } from './modules/settings/settings-service'
+import { createUpdateService, type UpdateEngine } from './modules/updates/update-service'
 import { createWorkspaceService } from './modules/workspaces/workspace-service'
 
 export interface AppContextOptions {
@@ -35,6 +36,8 @@ export interface AppContextOptions {
   /** Opens another app window showing a workspace document. */
   openDocWindow: (relativePath: string) => void
   claudeExecutablePath?: string
+  /** Installs new versions of the app; null where in-app updates are not supported. */
+  updateEngine: UpdateEngine | null
   /** Replace both AI engines with deterministic stubs (end-to-end tests). */
   stubAi?: boolean
 }
@@ -55,6 +58,7 @@ export function createAppContext(options: AppContextOptions): AppContext {
   const emitAi = (event: AiEvent): void => emit('ai:event', event)
   let stopWatching: (() => Promise<void>) | null = null
 
+  const updates = createUpdateService(options.updateEngine, (state) => emit('updates:changed', state))
   const settings = createSettingsService(db, options.cipher)
   const codebases = createCodebaseService(db)
   const workspaces = createWorkspaceService(db, (workspace) => {
@@ -192,7 +196,12 @@ export function createAppContext(options: AppContextOptions): AppContext {
         dataDir,
         evidenceRoot: path.join(options.userDataDir, 'evidence'),
         workspaceId: workspaces.getActive()?.id ?? null
-      })
+      }),
+
+    'updates:get': () => updates.get(),
+    'updates:check': () => updates.check(),
+    'updates:download': () => updates.download(),
+    'updates:install': () => updates.install()
   }
 
   return {
@@ -201,6 +210,7 @@ export function createAppContext(options: AppContextOptions): AppContext {
     workspaceImage: (relativePath) => docs.imagePath(relativePath),
     async start() {
       chat.markInterrupted()
+      void updates.check()
       const active = workspaces.getActive()
       if (active) await switchWorkspace(active)
     },

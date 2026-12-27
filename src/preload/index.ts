@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 // The renderer gets exactly two capabilities: invoke a named main-process handler and subscribe to app events.
 // Input validation happens in main; this only refuses malformed channel names.
 const CHANNEL = /^[a-z]+:[a-zA-Z]+$/
-const EVENTS = new Set(['ai:event', 'docs:changed'])
+const EVENTS = new Set(['ai:event', 'docs:changed', 'updates:changed'])
 
 const api = {
   invoke(channel: string, input?: unknown): Promise<unknown> {

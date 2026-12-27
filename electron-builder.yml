@@ -25,3 +25,8 @@ linux:
   target: AppImage
   category: Development
 npmRebuild: false
+# Where installed apps look for new versions. Releases are created by .github/workflows/release.yml.
+publish:
+  provider: github
+  owner: ThinhK20
+  repo: ClaudyHub

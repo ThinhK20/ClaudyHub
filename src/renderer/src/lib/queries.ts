@@ -25,7 +25,8 @@ export const keys = {
   runs: ['runs'] as const,
   run: (id: string) => ['runs', id] as const,
   chat: (runId: string, thread: ChatThread) => ['chat', runId, thread] as const,
-  providers: ['providers'] as const
+  providers: ['providers'] as const,
+  updates: ['updates'] as const
 }
 
 export const useBootstrap = (): UseQueryResult<BootstrapInfo> =>
