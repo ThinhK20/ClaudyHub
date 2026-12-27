@@ -29,7 +29,6 @@ const page = await app.firstWindow()
 const banner = page.getByRole('status', { name: 'App update' })
 await banner.getByRole('button', { name: 'Download update' }).click({ timeout: 60000 })
 await banner.getByRole('button', { name: 'Restart to update' }).click({ timeout: 180000 })
-console.log(await banner.textContent())
 // A window that refuses to close must cancel the restart without starting the installer.
 await page.evaluate(`window.onbeforeunload = () => false`)
 await page.getByRole('button', { name: 'Restart now' }).click()
