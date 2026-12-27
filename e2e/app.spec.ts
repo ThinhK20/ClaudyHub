@@ -1,9 +1,13 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import type { EditorState } from '@tiptap/pm/state'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 
 // Drives the built app (out/) end to end with a throwaway profile and deterministic stub AI engines.
+// The tests share one app and build on each other, so after a failure the rest are skipped instead of failing too.
+test.describe.configure({ mode: 'serial' })
+
 const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
 
 let root: string
@@ -16,6 +20,30 @@ async function write(base: string, relative: string, content: string): Promise<v
   const full = path.join(base, ...relative.split('/'))
   await mkdir(path.dirname(full), { recursive: true })
   await writeFile(full, content)
+}
+
+/** Opens the editor and waits for the focus it takes on opening, which also moves the cursor to the start. */
+async function startEditing(): Promise<void> {
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(page.getByLabel('Document content')).toBeFocused()
+}
+
+/** Selects text in the document editor, trying again until the editor has picked the selection up from the page. */
+async function selectInEditor(select: () => Promise<unknown>, expected: string): Promise<void> {
+  const editor = page.getByLabel('Document content')
+  await expect(async () => {
+    await select()
+    await expect
+      .poll(
+        () =>
+          editor.evaluate((element) => {
+            const { state } = (element as unknown as { editor: { state: EditorState } }).editor
+            return state.doc.textBetween(state.selection.from, state.selection.to, ' ').trim()
+          }),
+        { timeout: 1_000 }
+      )
+      .toBe(expected)
+  }).toPass({ timeout: 10_000 })
 }
 
 test.beforeAll(async () => {
@@ -96,10 +124,9 @@ test('the right-click menu copies as Markdown in read mode and pastes plain text
   expect(await clipboardText()).toContain('- [ ] Validation works')
 
   // Edit mode: the editor selection copies as Markdown too, and plain-text paste replaces it.
-  await page.getByRole('button', { name: 'Edit' }).click()
+  await startEditing()
   const editor = page.getByLabel('Document content')
-  await editor.click()
-  await page.keyboard.press('Control+A')
+  await selectInEditor(() => page.keyboard.press('Control+A'), 'Form checklist Submit works Validation works')
   // The clipboard still holds the same text from read mode, so clear it to wait for this copy and not that one.
   await app.evaluate(({ clipboard }) => clipboard.clear())
   await openMenu('.doc-editor')
@@ -118,7 +145,7 @@ test('the AI assistant shows a result and applies it only on Replace', async () 
   const editor = page.getByLabel('Document content')
   const panel = page.getByRole('dialog', { name: 'AI assistant' })
   const selectText = async (text: string): Promise<void> => {
-    await page.getByLabel('Document content').locator('p', { hasText: text }).selectText()
+    await selectInEditor(() => editor.locator('p', { hasText: text }).selectText(), text)
   }
   const askAi = async (): Promise<void> => {
     await page.locator('.doc-editor').dispatchEvent('contextmenu', { clientX: 200, clientY: 200, button: 2 })
@@ -126,7 +153,7 @@ test('the AI assistant shows a result and applies it only on Replace', async () 
     await page.getByRole('menuitem', { name: 'Ask AI…' }).click()
   }
 
-  await page.getByRole('button', { name: 'Edit' }).click()
+  await startEditing()
   await expect(editor).toContainText('Validation works')
 
   // The result is shown first; nothing changes until Replace.
@@ -182,7 +209,7 @@ test('the toolbar AI assistant works on the whole document and the panel can be 
   const editor = page.getByLabel('Document content')
   const panel = page.getByRole('dialog', { name: 'AI assistant' })
 
-  await page.getByRole('button', { name: 'Edit' }).click()
+  await startEditing()
   await expect(editor).toContainText('Validation works')
   await page.getByRole('button', { name: 'AI assistant (whole document)' }).click()
   await expect(panel).toContainText('Whole document')
@@ -231,11 +258,11 @@ test('AI Replace keeps the structure around the selection', async () => {
   await page.getByRole('button', { name: /^Search/ }).click()
   await page.getByPlaceholder('Search documents, runs and pages').fill('AI structure')
   await page.getByRole('option', { name: /^AI structure/ }).click()
-  await page.getByRole('button', { name: 'Edit' }).click()
+  await startEditing()
   await expect(editor).toContainText('Beta second line.')
 
   // A selection across two paragraphs replaces both paragraphs whole, leaving no split-off fragments.
-  await page.evaluate(`(() => {
+  const selectAcrossParagraphs = (): Promise<unknown> => page.evaluate(`(() => {
     const [alpha, beta] = [...document.querySelectorAll('.doc-editor > p')]
     const range = document.createRange()
     range.setStart(alpha.firstChild, 6)
@@ -243,6 +270,7 @@ test('AI Replace keeps the structure around the selection', async () => {
     getSelection().removeAllRanges()
     getSelection().addRange(range)
   })()`)
+  await selectInEditor(selectAcrossParagraphs, 'first line. Beta')
   await ask('merge them')
   await panel.getByRole('button', { name: 'Replace' }).click()
   await expect(editor).toContainText('Stub edit: merge them')
@@ -250,7 +278,7 @@ test('AI Replace keeps the structure around the selection', async () => {
   await expect(editor).not.toContainText('second line')
 
   // Inside a code block the answer goes in as literal text, not parsed Markdown.
-  await editor.locator('pre').getByText('keep comment').selectText()
+  await selectInEditor(() => editor.locator('pre').getByText('keep comment').selectText(), '# keep comment\necho hi')
   await ask('**bold**')
   await panel.getByRole('button', { name: 'Replace' }).click()
   await expect(editor.locator('pre')).toContainText('Stub edit: **bold**')
